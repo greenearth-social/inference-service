@@ -331,42 +331,45 @@ and rerun the command before deploying.
 
 ### Deploying the Service
 
+Stage and prod both serve all three models
+(`GE_INFERENCE_MODELS=user-tower,post-tower,ranker`); the api calls the
+user tower and the ranker. The history-length, batch, embedding, and scaling
+defaults in `deploy.sh` match what both environments currently run, so a deploy
+only needs the model list, the manifests, and the author maps.
+
 Deploy to Cloud Run:
 
 ```bash
 # staging (default)
 ./scripts/deploy.sh \
-  --models user-tower,post-tower \
-  --two-tower-manifest-uri gs://greenearth-471522-engagement-prediction-model-stage/.../two_tower_serving_manifest.json \
-  --two-tower-author-map-uri gs://my-bucket/author_idx.parquet \
-  --two-tower-max-history-len 128
-```
-
-To deploy the ranker too, include the ranker manifest, author map, and max
-history length:
-
-```bash
-./scripts/deploy.sh \
   --models user-tower,post-tower,ranker \
   --two-tower-manifest-uri gs://greenearth-471522-engagement-prediction-model-stage/.../two_tower_serving_manifest.json \
   --two-tower-author-map-uri gs://my-bucket/two_tower_author_idx.parquet \
-  --two-tower-max-history-len 128 \
   --ranker-manifest-uri gs://greenearth-471522-engagement-prediction-model-stage/.../ranker_serving_manifest.json \
-  --ranker-author-map-uri gs://my-bucket/ranker_author_idx.parquet \
-  --ranker-max-history-len 128
+  --ranker-author-map-uri gs://my-bucket/ranker_author_idx.parquet
 ```
+
+To deploy new code without changing models, reuse the manifests and author maps
+the serving revision already has. They are in its env configuration:
+
+```bash
+gcloud run services describe engagement-prediction-inference-stage --region us-east1 \
+  --format=json | jq -r '.spec.template.spec.containers[0].env[]
+    | select(.name | startswith("GE_INFERENCE_")) | "\(.name)=\(.value)"'
+```
+
+The URIs contain spaces (`Engagement Prediction/...`), so quote them when
+passing them back to `deploy.sh`.
 
 Or with environment variables:
 
 ```bash
 GE_ENVIRONMENT=prod \
-GE_INFERENCE_MODELS=user-tower,post-tower \
+GE_INFERENCE_MODELS=user-tower,post-tower,ranker \
 GE_INFERENCE_TWO_TOWER_MANIFEST_URI=gs://greenearth-471522-engagement-prediction-model-prod/.../two_tower_serving_manifest.json \
 GE_INFERENCE_TWO_TOWER_AUTHOR_MAP_URI=gs://my-bucket/author_idx.parquet \
-GE_INFERENCE_TWO_TOWER_MAX_HISTORY_LEN=128 \
 GE_INFERENCE_RANKER_MANIFEST_URI=gs://greenearth-471522-engagement-prediction-model-prod/.../ranker_serving_manifest.json \
 GE_INFERENCE_RANKER_AUTHOR_MAP_URI=gs://my-bucket/ranker_author_idx.parquet \
-GE_INFERENCE_RANKER_MAX_HISTORY_LEN=128 \
 ./scripts/deploy.sh
 ```
 
@@ -510,16 +513,16 @@ Inference configuration:
 - `GE_INFERENCE_MODELS`: comma-separated model list; supported values are `user-tower`, `post-tower`, and `ranker`
 - `GE_INFERENCE_TWO_TOWER_MANIFEST_URI`: GCS URI or local path to `two_tower_serving_manifest.json`; contains model artifact URIs and ClearML model IDs for both towers
 - `GE_INFERENCE_TWO_TOWER_AUTHOR_MAP_URI`: GCS URI or local path for the two tower author idx parquet map; required when loading `user-tower` or `post-tower`
-- `GE_INFERENCE_TWO_TOWER_MAX_HISTORY_LEN`: max history length for user-tower inputs; required when loading `user-tower`
+- `GE_INFERENCE_TWO_TOWER_MAX_HISTORY_LEN`: max history length for user-tower inputs; required when loading `user-tower` (deploy default `64`)
 - `GE_INFERENCE_RANKER_MANIFEST_URI`: GCS URI or local path to `ranker_serving_manifest.json`; required when loading `ranker`
 - `GE_INFERENCE_RANKER_AUTHOR_MAP_URI`: GCS URI or local path for the ranker author idx parquet map; required when loading `ranker`
-- `GE_INFERENCE_RANKER_MAX_HISTORY_LEN`: max history length for ranker history inputs; required when loading `ranker`
+- `GE_INFERENCE_RANKER_MAX_HISTORY_LEN`: max history length for ranker history inputs; required when loading `ranker` (deploy default `64`)
 
 Runtime configuration used by the app:
 
 - `GE_INFERENCE_API_KEY`: required for protected endpoints
-- `GE_INFERENCE_MAX_BATCH`: maximum allowed batch size
+- `GE_INFERENCE_MAX_BATCH`: maximum allowed batch size; `0` means no limit (the app's default when unset; deploy default `1024`)
 - `GE_INFERENCE_PREFER_CUDA`: choose CUDA when available
 - `GE_INFERENCE_WARMUP`: whether to run warmup on startup
-- `GE_INFERENCE_CONTENT_EMBED_DIM`: required input content embedding dimension
+- `GE_INFERENCE_CONTENT_EMBED_DIM`: required input content embedding dimension (deploy default `384`)
 - `GE_INFERENCE_MODEL_CACHE_DIR`: local cache dir for downloaded `gs://` models
