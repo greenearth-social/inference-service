@@ -21,16 +21,17 @@ GE_INFERENCE_MAX_INSTANCES="${GE_INFERENCE_MAX_INSTANCES:-8}"
 # concurrency 2 was the best measured throughput/latency tradeoff.
 GE_INFERENCE_CONCURRENCY="${GE_INFERENCE_CONCURRENCY:-2}"
 
-# Multi-model config — required, no defaults
+# Multi-model config. Models, manifests, and author maps are required. The
+# numeric defaults match what stage and prod currently run.
 GE_INFERENCE_MODELS="${GE_INFERENCE_MODELS:-}"
 GE_INFERENCE_TWO_TOWER_MANIFEST_URI="${GE_INFERENCE_TWO_TOWER_MANIFEST_URI:-}"
 GE_INFERENCE_TWO_TOWER_AUTHOR_MAP_URI="${GE_INFERENCE_TWO_TOWER_AUTHOR_MAP_URI:-}"
-GE_INFERENCE_TWO_TOWER_MAX_HISTORY_LEN="${GE_INFERENCE_TWO_TOWER_MAX_HISTORY_LEN:-128}"
+GE_INFERENCE_TWO_TOWER_MAX_HISTORY_LEN="${GE_INFERENCE_TWO_TOWER_MAX_HISTORY_LEN:-64}"
 GE_INFERENCE_RANKER_MANIFEST_URI="${GE_INFERENCE_RANKER_MANIFEST_URI:-}"
 GE_INFERENCE_RANKER_AUTHOR_MAP_URI="${GE_INFERENCE_RANKER_AUTHOR_MAP_URI:-}"
-GE_INFERENCE_RANKER_MAX_HISTORY_LEN="${GE_INFERENCE_RANKER_MAX_HISTORY_LEN:-}"
+GE_INFERENCE_RANKER_MAX_HISTORY_LEN="${GE_INFERENCE_RANKER_MAX_HISTORY_LEN:-64}"
 GE_INFERENCE_CONTENT_EMBED_DIM="${GE_INFERENCE_CONTENT_EMBED_DIM:-384}"
-GE_INFERENCE_MAX_BATCH="${GE_INFERENCE_MAX_BATCH:-0}"
+GE_INFERENCE_MAX_BATCH="${GE_INFERENCE_MAX_BATCH:-1024}"
 GE_INFERENCE_MODEL_CACHE_DIR="${GE_INFERENCE_MODEL_CACHE_DIR:-/tmp/model_cache}"
 
 # Short git sha of the deployed code, resolved by require_clean_worktree().
@@ -258,7 +259,7 @@ validate_config() {
 
     if [ -z "$GE_INFERENCE_TWO_TOWER_MAX_HISTORY_LEN" ] || ! [[ "$GE_INFERENCE_TWO_TOWER_MAX_HISTORY_LEN" =~ ^[1-9][0-9]*$ ]]; then
         log_error "GE_INFERENCE_TWO_TOWER_MAX_HISTORY_LEN is required and must be a positive integer."
-        log_error "Example: GE_INFERENCE_TWO_TOWER_MAX_HISTORY_LEN=128 ./deploy.sh"
+        log_error "Example: GE_INFERENCE_TWO_TOWER_MAX_HISTORY_LEN=64 ./deploy.sh"
         exit 1
     fi
 
@@ -295,14 +296,14 @@ validate_config() {
 
         if [ -z "$GE_INFERENCE_RANKER_MAX_HISTORY_LEN" ] || ! [[ "$GE_INFERENCE_RANKER_MAX_HISTORY_LEN" =~ ^[1-9][0-9]*$ ]]; then
             log_error "GE_INFERENCE_RANKER_MAX_HISTORY_LEN is required and must be a positive integer when GE_INFERENCE_MODELS includes ranker."
-            log_error "Example: GE_INFERENCE_RANKER_MAX_HISTORY_LEN=128 ./deploy.sh"
+            log_error "Example: GE_INFERENCE_RANKER_MAX_HISTORY_LEN=64 ./deploy.sh"
             exit 1
         fi
     fi
 
     if [ -z "$GE_INFERENCE_MAX_BATCH" ] || ! [[ "$GE_INFERENCE_MAX_BATCH" =~ ^[0-9]+$ ]]; then
         log_error "GE_INFERENCE_MAX_BATCH must be a non-negative integer."
-        log_error "Example: GE_INFERENCE_MAX_BATCH=0 ./deploy.sh"
+        log_error "Example: GE_INFERENCE_MAX_BATCH=1024 ./deploy.sh"
         exit 1
     fi
 
@@ -694,11 +695,11 @@ while [[ $# -gt 0 ]]; do
             echo "  --two-tower-manifest-uri URI    GCS URI to two_tower_serving_manifest.json (required)"
             echo "  --content-embed-dim N           Dimension of the input content embeddings (required)"
             echo "  --two-tower-author-map-uri URI  GCS URI for the author idx parquet map (required)"
-            echo "  --two-tower-max-history-len N   Maximum user history sequence length (required)"
+            echo "  --two-tower-max-history-len N   Maximum user history sequence length (default: 64)"
             echo "  --ranker-manifest-uri URI       GCS URI to ranker_serving_manifest.json (required with ranker)"
             echo "  --ranker-author-map-uri URI     GCS URI for the ranker author idx parquet map (required with ranker)"
-            echo "  --ranker-max-history-len N      Maximum ranker history sequence length (required with ranker)"
-            echo "  --max-batch N                   Max batch size allowed for inference"
+            echo "  --ranker-max-history-len N      Maximum ranker history sequence length (default: 64)"
+            echo "  --max-batch N                   Max batch size allowed for inference (default: 1024; 0 = no limit)"
             echo "  --model-cache-dir PATH          Local cache dir for downloaded gs:// artifacts"
             echo "  --inference-domain DOMAIN       Custom mapped domain for inference service"
             echo "  --disable-domain-mapping        Skip domain mapping reconciliation"
@@ -713,12 +714,12 @@ while [[ $# -gt 0 ]]; do
             echo "  GE_ENVIRONMENT                           Same as --environment"
             echo "  GE_INFERENCE_MODELS                      Same as --models (required)"
             echo "  GE_INFERENCE_TWO_TOWER_MANIFEST_URI      Same as --two-tower-manifest-uri (required)"
-            echo "  GE_INFERENCE_TWO_TOWER_MAX_HISTORY_LEN   Same as --two-tower-max-history-len (required)"
+            echo "  GE_INFERENCE_TWO_TOWER_MAX_HISTORY_LEN   Same as --two-tower-max-history-len (default: 64)"
             echo "  GE_INFERENCE_RANKER_MANIFEST_URI         Same as --ranker-manifest-uri (required with ranker)"
             echo "  GE_INFERENCE_RANKER_AUTHOR_MAP_URI       Same as --ranker-author-map-uri (required with ranker)"
-            echo "  GE_INFERENCE_RANKER_MAX_HISTORY_LEN      Same as --ranker-max-history-len (required with ranker)"
+            echo "  GE_INFERENCE_RANKER_MAX_HISTORY_LEN      Same as --ranker-max-history-len (default: 64)"
             echo "  GE_INFERENCE_CONTENT_EMBED_DIM           Same as --content-embed-dim (required)"
-            echo "  GE_INFERENCE_MAX_BATCH                   Same as --max-batch (optional; 0 = no limit)"
+            echo "  GE_INFERENCE_MAX_BATCH                   Same as --max-batch (default: 1024; 0 = no limit)"
             echo "  GE_INFERENCE_MODEL_CACHE_DIR             Same as --model-cache-dir"
             echo "  GE_INFERENCE_TWO_TOWER_AUTHOR_MAP_URI    GCS URI for the two tower author idx parquet map"
             echo "  GE_ENABLE_INFERENCE_DOMAIN_MAPPING       true/false toggle (default: true)"
@@ -731,17 +732,14 @@ while [[ $# -gt 0 ]]; do
             echo "  $0 --environment stage \\"
             echo "     --models user-tower,post-tower \\"
             echo "     --two-tower-manifest-uri gs://my-bucket/.../two_tower_serving_manifest.json \\"
-            echo "     --two-tower-author-map-uri gs://my-bucket/author_idx.parquet \\"
-            echo "     --two-tower-max-history-len 50"
+            echo "     --two-tower-author-map-uri gs://my-bucket/author_idx.parquet"
             echo ""
             echo "  $0 --environment stage \\"
             echo "     --models user-tower,post-tower,ranker \\"
             echo "     --two-tower-manifest-uri gs://my-bucket/.../two_tower_serving_manifest.json \\"
             echo "     --two-tower-author-map-uri gs://my-bucket/two_tower_author_idx.parquet \\"
-            echo "     --two-tower-max-history-len 128 \\"
-            echo "     --ranker-manifest-uri gs://my-bucket/.../ranker_serving_manifest.json \\"
-            echo "     --ranker-author-map-uri gs://my-bucket/ranker_author_idx.parquet \\"
-            echo "     --ranker-max-history-len 128"
+                        echo "     --ranker-manifest-uri gs://my-bucket/.../ranker_serving_manifest.json \\"
+            echo "     --ranker-author-map-uri gs://my-bucket/ranker_author_idx.parquet"
             exit 0
             ;;
         *)

@@ -88,7 +88,6 @@ else:
             "GE_INFERENCE_TWO_TOWER_AUTHOR_MAP_URI": AUTHOR_MAP,
             "GE_INFERENCE_RANKER_MANIFEST_URI": RANKER_MANIFEST,
             "GE_INFERENCE_RANKER_AUTHOR_MAP_URI": RANKER_MAP,
-            "GE_INFERENCE_RANKER_MAX_HISTORY_LEN": "64",
         })
         # Keep the real main/config validation; replace all build and deployment steps.
         result = subprocess.run(["/bin/bash", "-c", '''
