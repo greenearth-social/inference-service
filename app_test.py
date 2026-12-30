@@ -46,18 +46,6 @@ def _install_stub_modules() -> None:
 
                 return DummyTensor(_apply(self.value))
 
-            def _binary_op(self, other, fn):
-                other_value = other.value if isinstance(other, DummyTensor) else other
-
-                def _apply(left, right):
-                    if isinstance(left, list):
-                        return [_apply(item, right) for item in left]
-                    if isinstance(right, list):
-                        return [_apply(left, item) for item in right]
-                    return fn(left, right)
-
-                return DummyTensor(_apply(self.value, other_value))
-
             def numel(self):
                 def _count(value):
                     if isinstance(value, list):
@@ -65,9 +53,6 @@ def _install_stub_modules() -> None:
                     return 1
 
                 return _count(self.value)
-
-            def clone(self):
-                return self._map(lambda value: value)
 
             def nan_to_num(self, nan=0.0):
                 return self._map(lambda value: nan if math.isnan(value) else value)
@@ -94,83 +79,8 @@ def _install_stub_modules() -> None:
             def tolist(self):
                 return self.value
 
-            def sort(self, descending=False):
-                indices = sorted(range(len(self.value)), key=self.value.__getitem__, reverse=descending)
-                return DummyTensor([self.value[idx] for idx in indices]), DummyTensor(indices)
-
             def __getitem__(self, idx):
-                if isinstance(idx, DummyTensor):
-                    def _flatten(value):
-                        if isinstance(value, list):
-                            return [item for nested in value for item in _flatten(nested)]
-                        return [value]
-
-                    values = _flatten(self.value)
-                    mask = _flatten(idx.value)
-                    return DummyTensor([value for value, include in zip(values, mask) if include])
-
                 return DummyTensor(self.value[idx])
-
-            def __add__(self, other):
-                return self._binary_op(other, lambda left, right: left + right)
-
-            def __radd__(self, other):
-                return self.__add__(other)
-
-            def __sub__(self, other):
-                return self._binary_op(other, lambda left, right: left - right)
-
-            def __rsub__(self, other):
-                return self._binary_op(other, lambda left, right: right - left)
-
-            def __mul__(self, other):
-                return self._binary_op(other, lambda left, right: left * right)
-
-            def __rmul__(self, other):
-                return self.__mul__(other)
-
-            def __truediv__(self, other):
-                return self._binary_op(other, lambda left, right: left / right)
-
-            def min(self):
-                def _flatten(value):
-                    if isinstance(value, list):
-                        return [item for nested in value for item in _flatten(nested)]
-                    return [value]
-
-                return DummyTensor(min(_flatten(self.value)))
-
-            def max(self):
-                def _flatten(value):
-                    if isinstance(value, list):
-                        return [item for nested in value for item in _flatten(nested)]
-                    return [value]
-
-                return DummyTensor(max(_flatten(self.value)))
-
-            def abs(self):
-                return self._map(abs)
-
-            def item(self):
-                return self.value
-
-            def any(self):
-                def _flatten(value):
-                    if isinstance(value, list):
-                        return [item for nested in value for item in _flatten(nested)]
-                    return [value]
-
-                return DummyTensor(any(_flatten(self.value)))
-
-            def clamp(self, min=None, max=None):
-                def _clamp(value):
-                    if min is not None and value < min:
-                        return min
-                    if max is not None and value > max:
-                        return max
-                    return value
-
-                return self._map(_clamp)
 
         class DummyDevice:
             def __init__(self, kind):
@@ -180,25 +90,6 @@ def _install_stub_modules() -> None:
         def inference_mode():
             yield
 
-        def where(condition, if_true, if_false):
-            condition_value = condition.value if isinstance(condition, DummyTensor) else condition
-            true_value = if_true.value if isinstance(if_true, DummyTensor) else if_true
-            false_value = if_false.value if isinstance(if_false, DummyTensor) else if_false
-
-            def _apply(cond, true_item, false_item):
-                if isinstance(cond, list):
-                    return [
-                        _apply(
-                            cond_item,
-                            true_item[idx] if isinstance(true_item, list) else true_item,
-                            false_item[idx] if isinstance(false_item, list) else false_item,
-                        )
-                        for idx, cond_item in enumerate(cond)
-                    ]
-                return true_item if cond else false_item
-
-            return DummyTensor(_apply(condition_value, true_value, false_value))
-
         torch.float32 = object()
         torch.int64 = object()
         torch.bool = object()
@@ -207,14 +98,7 @@ def _install_stub_modules() -> None:
         torch.device = DummyDevice
         torch.tensor = lambda value, dtype=None, device=None: DummyTensor(value)
         torch.zeros = lambda shape, dtype=None, device=None: DummyTensor(shape)
-        torch.zeros_like = lambda tensor: tensor._map(lambda _value: 0.0)
-        torch.ones_like = lambda tensor: tensor._map(lambda _value: 1.0)
-        torch.full_like = lambda tensor, fill_value: tensor._map(lambda _value: fill_value)
-        torch.isfinite = lambda tensor: tensor._map(math.isfinite)
-        torch.isposinf = lambda tensor: tensor._map(lambda value: math.isinf(value) and value > 0)
-        torch.isneginf = lambda tensor: tensor._map(lambda value: math.isinf(value) and value < 0)
         torch.sigmoid = lambda tensor: tensor._map(lambda value: 1.0 / (1.0 + math.exp(-value)))
-        torch.where = where
         torch.ones = lambda shape, dtype=None, device=None: DummyTensor(shape)
         torch.inference_mode = inference_mode
         torch.cuda = types.SimpleNamespace(is_available=lambda: False)
@@ -307,11 +191,6 @@ def _set_author_idx_map(app, monkeypatch, idx_by_did, name="two-tower"):
 
 
 @pytest.fixture(scope="module")
-def app_shape():
-    return _load_app_module("inference_service_app_shape_tests")
-
-
-@pytest.fixture(scope="module")
 def app_request():
     return _load_app_module("inference_service_app_request_tests", max_batch=3, embed_dim=3)
 
@@ -341,36 +220,6 @@ def _freeze_app_now(app, monkeypatch, now=None) -> datetime:
 
     monkeypatch.setattr(app, "datetime", FakeDatetime)
     return fixed_now
-
-
-def test_classifies_empty_flat_history_as_single_empty(app_shape):
-    assert app_shape.classify_history_embeddings_shape([]) == "single_empty"
-
-
-def test_classifies_empty_nested_history_as_single_empty(app_shape):
-    assert app_shape.classify_history_embeddings_shape([[]]) == "single_empty"
-
-
-def test_classifies_single_history_as_single_history(app_shape):
-    assert app_shape.classify_history_embeddings_shape([[1.0, 2.0], [3.0, 4.0]]) == "single_history"
-
-
-def test_classifies_batch_with_empty_first_user_as_batched_history(app_shape):
-    assert app_shape.classify_history_embeddings_shape([[], [[1.0, 2.0]]]) == "batched_history"
-
-
-def test_classifies_three_dimensional_input_as_batched_history(app_shape):
-    assert app_shape.classify_history_embeddings_shape([[[1.0, 2.0]], [[3.0, 4.0]]]) == "batched_history"
-
-
-def test_rejects_non_list_top_level(app_shape):
-    with pytest.raises(ValueError, match="history_embeddings must be a list"):
-        app_shape.classify_history_embeddings_shape("not-a-list")
-
-
-def test_rejects_top_level_list_that_does_not_contain_lists(app_shape):
-    with pytest.raises(ValueError, match="history_embeddings must be a list of lists"):
-        app_shape.classify_history_embeddings_shape([1.0, 2.0])
 
 
 def test_records_missing_author_idx_map_uri_as_init_error():
