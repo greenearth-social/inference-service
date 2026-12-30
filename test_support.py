@@ -17,19 +17,6 @@ DEFAULT_RANKER_AUTHOR_IDX_MAP_URI = "gs://test-bucket/ranker_author_idx.parquet"
 
 
 def _install_stub_modules() -> None:
-    if "clearml" not in sys.modules:
-        clearml = types.ModuleType("clearml")
-
-        class FakeModel:
-            def __init__(self, model_id=None):
-                self.model_id = model_id
-
-            def get_local_copy(self):
-                raise RuntimeError("ClearML not available in test environment")
-
-        clearml.Model = FakeModel
-        sys.modules["clearml"] = clearml
-
     if "torch" not in sys.modules:
         torch = types.ModuleType("torch")
 

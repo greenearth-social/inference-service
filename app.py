@@ -13,7 +13,6 @@ import logging
 
 import numpy as np
 import torch
-from clearml import Model
 from fastapi import FastAPI, HTTPException, Security, Body
 from fastapi.responses import JSONResponse
 from fastapi.security import APIKeyHeader
@@ -143,9 +142,7 @@ def _get_max_history_len(model_type: ModelType) -> int | None:
 @dataclass
 class LoadedModel:
     model_type: ModelType
-    configured_model_path: str | None = None
     configured_model_uri: str | None = None
-    configured_clearml_model_id: str | None = None
 
     module: torch.jit.ScriptModule | None = None
     device: torch.device | None = None
@@ -665,12 +662,6 @@ def _tensor_from_nested_list(name: str, value: Any, dtype: torch.dtype, device: 
     return t
 
 
-def _model_env_key(model_type: str) -> str:
-    # Model names may contain "-" which isn't valid in env vars.
-    # Example: "user-tower" -> "USER_TOWER"
-    return "".join((c if c.isalnum() else "_") for c in model_type).upper()
-
-
 def _to_python(obj: Any) -> Any:
     if isinstance(obj, torch.Tensor):
         return obj.detach().cpu().tolist()
@@ -816,26 +807,15 @@ def _init_registry() -> None:
 
 
 def _resolve_model_file(entry: LoadedModel) -> tuple[str, str | None]:
-    model_id = None
-    if entry.configured_model_path:
-        model_file = _find_model_file(entry.configured_model_path)
-    elif entry.configured_model_uri:
-        parsed = urlparse(entry.configured_model_uri)
-        if parsed.scheme == "gs":
-            model_file = _find_model_file(_download_gcs_uri_to_local(entry.configured_model_uri))
-        else:
-            model_file = _find_model_file(entry.configured_model_uri)
+    if not entry.configured_model_uri:
+        raise RuntimeError(f"Model '{entry.model_type}' is missing a source (no URI in its manifest)")
+    parsed = urlparse(entry.configured_model_uri)
+    if parsed.scheme == "gs":
+        model_file = _find_model_file(_download_gcs_uri_to_local(entry.configured_model_uri))
     else:
-        model_id = entry.configured_clearml_model_id
-        if not model_id:
-            model_env_key = _model_env_key(entry.model_type)
-            raise RuntimeError(
-                f"Model '{entry.model_type}' is missing a source (GE_INFERENCE_{model_env_key}_MODEL_PATH | GE_INFERENCE_{model_env_key}_MODEL_URI | GE_INFERENCE_{model_env_key}_CLEARML_MODEL_ID)"
-            )
-        cm = Model(model_id=model_id)
-        local_copy = cm.get_local_copy()
-        model_file = _find_model_file(local_copy)
-    return model_file, model_id
+        model_file = _find_model_file(entry.configured_model_uri)
+    # The URI carries no model ID, so /ready and /models always report model_id as null.
+    return model_file, None
 
 
 def _load_entry(entry: LoadedModel) -> None:
