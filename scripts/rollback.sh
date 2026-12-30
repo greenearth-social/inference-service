@@ -198,6 +198,9 @@ revision_env_var() {
 # Ready revisions, newest first, as "name|git-sha|created". Pipe-separated
 # rather than tab-separated because bash collapses runs of whitespace delimiters:
 # an unlabelled revision would otherwise shift its timestamp into the sha field.
+#
+# Known bug, inference-service#51: the two filter terms can match different conditions, so a revision that
+# failed to start can be listed too.
 ready_revisions() {
     gcloud run revisions list \
         --service="$(service_name)" \

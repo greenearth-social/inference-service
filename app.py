@@ -140,6 +140,8 @@ def list_models() -> dict:
 
 
 @app.post("/models/{model_name}/predict", dependencies=[Security(_require_api_key)])
+# Known bug, inference-service#48: `= Body(...)` makes FastAPI drop the union's discriminator, so ranker
+# bodies are validated several times and a bad one can pass as a user-tower request.
 def predict_model(model_name: str, req: request_schemas.PredictRequest = Body(...)) -> dict:
     entry = model_registry._get_entry_or_404(model_name)
     try:
@@ -147,6 +149,7 @@ def predict_model(model_name: str, req: request_schemas.PredictRequest = Body(..
     except HTTPException:
         raise
     except Exception as e:
+        # Known bug, inference-service#52: server-side failures also end up here, as an unlogged 400.
         raise HTTPException(status_code=400, detail=f"Inference failed: {e}")
     response = {"outputs": _to_python(y), "model_type": entry.model_type, "model_uuid": entry.model_uuid}
     if entry.model_type == "user-tower":

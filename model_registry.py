@@ -125,6 +125,7 @@ def _download_gcs_uri_to_local(gs_uri: str) -> str:
     client = storage.Client()
     bucket = client.bucket(bucket_name)
     blob = bucket.blob(blob_name)
+    # Known bug, inference-service#50: an interrupted download leaves a partial file here, and retries use it.
     blob.download_to_filename(local_path)
 
     return local_path
@@ -377,6 +378,7 @@ def _init_registry() -> None:
             _models = {}
             _models_init_error = str(e)
         finally:
+            # Known bug, inference-service#49: set after a failure too, so a brief GCS error is never retried.
             _models_initialized = True
 
 
@@ -456,6 +458,7 @@ def _get_entry_or_404(model_name: str) -> LoadedModel:
 
 
 def _require_ready(entry: LoadedModel) -> None:
+    # Known bug, inference-service#49: returns without retrying an author map that failed to load.
     if entry.module is not None and entry.device is not None:
         return
     ensure_models_loaded()
