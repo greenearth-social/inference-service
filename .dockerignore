@@ -10,3 +10,8 @@ venv/
 ENV/
 .DS_Store
 .env*
+
+# Tests (the Dockerfiles copy *.py)
+*_test.py
+test_*.py
+conftest.py

@@ -2,10 +2,10 @@
 
 # Green Earth Engagement Prediction - Inference Service Cloud Run Deployment Script
 # Deploys the inference FastAPI service to Google Cloud Run using source deployment.
-# The CPU Dockerfile in this directory is picked up automatically.
+# The CPU Dockerfile in the repo root is picked up automatically.
 #
 # Prerequisites: Run gcp_setup.sh first to configure the GCP environment.
-# Must be run from within the inference_service/ directory.
+# Must be run from the repo root.
 
 set -e
 
@@ -693,7 +693,7 @@ while [[ $# -gt 0 ]]; do
             echo "  --models TYPES                  Comma-separated model types to load (required)"
             echo "                                  Supported: user-tower, post-tower, ranker"
             echo "  --two-tower-manifest-uri URI    GCS URI to two_tower_serving_manifest.json (required)"
-            echo "  --content-embed-dim N           Dimension of the input content embeddings (required)"
+            echo "  --content-embed-dim N           Dimension of the input content embeddings (default: 384)"
             echo "  --two-tower-author-map-uri URI  GCS URI for the author idx parquet map (required)"
             echo "  --two-tower-max-history-len N   Maximum user history sequence length (default: 64)"
             echo "  --ranker-manifest-uri URI       GCS URI to ranker_serving_manifest.json (required with ranker)"
@@ -718,7 +718,7 @@ while [[ $# -gt 0 ]]; do
             echo "  GE_INFERENCE_RANKER_MANIFEST_URI         Same as --ranker-manifest-uri (required with ranker)"
             echo "  GE_INFERENCE_RANKER_AUTHOR_MAP_URI       Same as --ranker-author-map-uri (required with ranker)"
             echo "  GE_INFERENCE_RANKER_MAX_HISTORY_LEN      Same as --ranker-max-history-len (default: 64)"
-            echo "  GE_INFERENCE_CONTENT_EMBED_DIM           Same as --content-embed-dim (required)"
+            echo "  GE_INFERENCE_CONTENT_EMBED_DIM           Same as --content-embed-dim (default: 384)"
             echo "  GE_INFERENCE_MAX_BATCH                   Same as --max-batch (default: 1024; 0 = no limit)"
             echo "  GE_INFERENCE_MODEL_CACHE_DIR             Same as --model-cache-dir"
             echo "  GE_INFERENCE_TWO_TOWER_AUTHOR_MAP_URI    GCS URI for the two tower author idx parquet map"

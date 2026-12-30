@@ -198,6 +198,9 @@ revision_env_var() {
 # Ready revisions, newest first, as "name|git-sha|created". Pipe-separated
 # rather than tab-separated because bash collapses runs of whitespace delimiters:
 # an unlabelled revision would otherwise shift its timestamp into the sha field.
+#
+# Known bug, inference-service#51: the two filter terms can match different conditions, so a revision that
+# failed to start can be listed too.
 ready_revisions() {
     gcloud run revisions list \
         --service="$(service_name)" \
@@ -355,8 +358,9 @@ shift_traffic() {
 }
 
 # Confirms the rollback took effect from outside Cloud Run's own bookkeeping, by
-# asking the running service which git sha it is. /health is unauthenticated;
-# model loading happens lazily, so a fresh instance may take a moment to answer.
+# asking the running service which git sha it is. /health is unauthenticated.
+# Models load before the service accepts requests, so a fresh instance may take a
+# moment to answer. /health also answers when loading failed; /ready reports that.
 verify_health() {
     local target_sha="$1"
 

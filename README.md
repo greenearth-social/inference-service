@@ -22,13 +22,22 @@ First, please join our discord and introduce yourself: https://discord.com/invit
 
 ## Repository Layout
 
-- `app.py`: FastAPI app, model-loading logic, request validation, and inference endpoints
+- `app.py`: FastAPI app, API key check, and endpoints
+- `request_schemas.py`: request bodies and their validation, including the compact embedding encoding
+- `model_registry.py`: loads the models and author maps, and holds them for the other modules
+- `prediction.py`: turns a request into tensors and runs the model
 - `history_features.py`: serving-owned user-history normalization and padding
+- `serving_config.py`: settings and model types
+- `*_test.py`: tests, next to the module they cover; `test_support.py` and `conftest.py` hold shared helpers
 - `scripts/gcp_setup.sh`: one-time or occasional GCP setup for a target environment
 - `scripts/deploy.sh`: deploys the service to Cloud Run from source
+- `scripts/rollback.sh`: points traffic back at an earlier revision
+- `scripts/promote_model.py`: copies a ranker run from the stage bucket to the production bucket
 - `Dockerfile`: CPU-serving image used by Cloud Run source deploys
 - `Dockerfile.gpu`: optional GPU-oriented Dockerfile for other environments
-- `app_test.py`: service-level tests
+
+Both Dockerfiles copy every `*.py` in the repo root except the tests, which
+`.dockerignore` and `.gcloudignore` leave out.
 
 ## Prerequisites
 
@@ -37,22 +46,33 @@ First, please join our discord and introduce yourself: https://discord.com/invit
 
 ## Installation
 
-1. Install dependencies:
-
-   ```bash
-   pipenv install
-   ```
-
-2. Install development dependencies:
+1. Install the dependencies, including the development ones:
 
    ```bash
    pipenv install --dev
    ```
 
+2. Install PyTorch. It is not in the `Pipfile`, because the CPU and GPU images
+   each install their own build. The tests use a stub instead, so you only need
+   it to run the service:
+
+   ```bash
+   pipenv run pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+   ```
+
+   The CPU image has 2.5.1, but its CPU builds for Python 3.13 are only for
+   x86-64 Linux.
+
 ## Running Locally
 
-This service reads its configuration from environment variables. It does not
-automatically load `.env`, so source one of the env files before running it.
+The easiest way is the shared dev environment in
+[internal-tools](https://github.com/greenearth-social/internal-tools/tree/main/devenv):
+`devctl up` runs this checkout with real models and without credentials (run
+`devctl bootstrap` once first).
+
+To run the service on its own, set its configuration in environment variables.
+The app doesn't read `.env` itself (`pipenv run` does), so source one of the env
+files first.
 
 Example:
 
@@ -70,7 +90,10 @@ At minimum you should set:
 - `GE_INFERENCE_RANKER_MANIFEST_URI` — required when loading `ranker`
 - `GE_INFERENCE_RANKER_AUTHOR_MAP_URI` — required when loading `ranker`
 - `GE_INFERENCE_RANKER_MAX_HISTORY_LEN` — required when loading `ranker`
-- `GE_INFERENCE_API_KEY` if you want to call protected endpoints locally
+- `GE_INFERENCE_API_KEY` if you want to call protected endpoints locally; without it they reject every request
+
+The manifest and author map values in `.env.example` are placeholders. Reading
+`gs://` URIs needs Google Application Default Credentials.
 
 Then start the server:
 
@@ -80,30 +103,34 @@ pipenv run uvicorn app:app --reload
 
 The inference service API will be available at `http://localhost:8000`.
 
-When you want the Green Earth API to call your local inference instance, override the Green Earth API deployment with:
-
-```bash
-GE_INFERENCE_BASE_URL="http://127.0.0.1:8000" ./scripts/deploy.sh --environment stage
-```
-
-That explicit base URL override takes precedence over mapped domains.
-
+To make a locally running Green Earth API use this instance, set
+`GE_INFERENCE_BASE_URL` to its address in the API's environment, and
+`GE_INFERENCE_API_KEY` to the same key as here. Both services default to port
+8000, so give one of them another `--port`. This works only for an API on your
+machine: the API's `deploy.sh` ignores the variable.
 
 ### Running with Docker
 
-If you want to run the service in Docker from the repo root, first create an
-`.env` file with the variables the service needs. A common starting point is:
+If you want to run the service in Docker from the repo root, first create a file
+with the variables the service needs. Docker rejects `export` lines and keeps
+quotes as part of the value, so strip both from the example:
 
 ```bash
-cp .env.example .env
+sed -E "s/^export //; s/['\"]//g" .env.example > .env
 ```
 
-Then build and run the container:
+Then generate `requirements.txt` (it is not in git), and build and run the
+container:
 
 ```bash
+pipenv requirements > requirements.txt
 docker build -t ge-inference-service .
 docker run --rm -p 8080:8080 --env-file .env ge-inference-service
 ```
+
+On an ARM machine, such as a Mac with Apple silicon, add
+`--build-arg TORCH_VERSION=2.6.0` to the build. The default version has no ARM
+build for Python 3.13.
 
 The API will be available at `http://localhost:8080`.
 
@@ -187,6 +214,12 @@ Or:
   ]
 }
 ```
+
+`user-tower` and `ranker` also accept embeddings in a compact form, which is what
+the API sends. Use `history_embeddings_b64` instead of `history_embeddings`, and
+`candidate_post_embeddings_b64` instead of `candidate_post_embeddings`. Each is a
+list with one string per embedding: the base64 of its little-endian float32
+values. This form has no batched histories.
 
 `ranker` expects one user's history plus one or more candidate post inputs.
 Datetimes should be sent as timezone-aware ISO 8601 strings; the service
@@ -471,9 +504,9 @@ for confirmation, because the API is the caller here: if the target revision
 serves a different set of models, check that the deployed API still expects them.
 
 Domain mappings (`inference[-stage].greenearth.social`) target the service, not a
-revision, so they follow the rollback with no extra work. `/health` answers as
-soon as the process is up; model loading is separate, so check `/ready` (needs
-`X-API-Key`) if you need to confirm the models finished loading.
+revision, so they follow the rollback with no extra work. The models load during
+startup, before the service accepts requests. `/health` answers even if loading
+failed, so check `/ready` (needs `X-API-Key`) to confirm the models are usable.
 
 Revisions deployed before git-sha stamping show as `(unstamped)` in `--list`.
 They are still valid `--to` targets by revision name; they just cannot
@@ -522,7 +555,7 @@ Runtime configuration used by the app:
 
 - `GE_INFERENCE_API_KEY`: required for protected endpoints
 - `GE_INFERENCE_MAX_BATCH`: maximum allowed batch size; `0` means no limit (the app's default when unset; deploy default `1024`)
-- `GE_INFERENCE_PREFER_CUDA`: choose CUDA when available
-- `GE_INFERENCE_WARMUP`: whether to run warmup on startup
+- `GE_INFERENCE_PREFER_CUDA`: choose CUDA when available (`deploy.sh` sets it to `0`)
+- `GE_INFERENCE_WARMUP`: whether to run each model once when it loads; only applies on CUDA (`deploy.sh` sets it to `0`)
 - `GE_INFERENCE_CONTENT_EMBED_DIM`: required input content embedding dimension (deploy default `384`)
 - `GE_INFERENCE_MODEL_CACHE_DIR`: local cache dir for downloaded `gs://` models

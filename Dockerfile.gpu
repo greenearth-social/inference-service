@@ -30,7 +30,8 @@ COPY requirements.txt .
 RUN python -m pip install --no-cache-dir --upgrade pip \
     && python -m pip install --no-cache-dir -r requirements.txt
 
-COPY app.py history_features.py ./
+# Every root module; .dockerignore and .gcloudignore keep the tests out.
+COPY *.py ./
 
 EXPOSE 8080
 USER appuser

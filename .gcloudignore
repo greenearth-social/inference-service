@@ -28,6 +28,7 @@ ENV/
 tests/
 test_*.py
 *_test.py
+conftest.py
 
 # Development
 .pytest_cache/
@@ -48,6 +49,8 @@ htmlcov/
 
 # Docs
 README.md
+AGENTS.md
+CLAUDE.md
 
 # Scripts (we don't need these in the container)
 scripts/
