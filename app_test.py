@@ -12,7 +12,7 @@ from test_support import (
 
 
 def test_predict_model_ranker_replaces_nan_with_zero_and_bounds_infinities(app_request, monkeypatch):
-    monkeypatch.setattr(app_request, "GE_INFERENCE_MAX_BATCH", 4)
+    monkeypatch.setattr(app_request.request_schemas, "GE_INFERENCE_MAX_BATCH", 4)
     entry = app_request.LoadedModel(model_type="ranker")
     entry.module = Mock()
     entry.module.score_candidate_matrix.return_value = app_request.torch.Tensor(
@@ -21,7 +21,7 @@ def test_predict_model_ranker_replaces_nan_with_zero_and_bounds_infinities(app_r
     entry.device = app_request.torch.device("cpu")
     entry.max_history_len = 3
     monkeypatch.setattr(app_request, "_get_entry_or_404", lambda _name: entry)
-    req = app_request.RankerPredictRequest(
+    req = app_request.request_schemas.RankerPredictRequest(
         history_embeddings=[],
         history_liked_at_times=[],
         candidate_post_embeddings=[[1.0, 2.0, 3.0] for _ in range(4)],
@@ -55,7 +55,7 @@ def test_user_only_prediction_retains_loaded_manifest_pair_across_revisions(tmp_
     for app, post_uuid in revisions:
         result = app.predict_model(
             "user-tower",
-            req=app.UserTowerPredictRequest(history_embeddings=[[1.0, 2.0, 3.0]]),
+            req=app.request_schemas.UserTowerPredictRequest(history_embeddings=[[1.0, 2.0, 3.0]]),
         )
         assert result == {
             "outputs": [[1.0, 2.0]],
@@ -77,7 +77,7 @@ def test_user_prediction_ignores_optional_manifest_output_dimension(tmp_path, mo
     monkeypatch.setattr(app, "_predict_with_entry", lambda entry, req: [[1.0]])
 
     result = app.predict_model(
-        "user-tower", req=app.UserTowerPredictRequest(history_embeddings=[[1.0, 2.0, 3.0]])
+        "user-tower", req=app.request_schemas.UserTowerPredictRequest(history_embeddings=[[1.0, 2.0, 3.0]])
     )
 
     assert result["paired_post_model_uuid"] == "post-model-abc123"
@@ -152,7 +152,7 @@ def test_predict_response_includes_model_uuid(app_request, monkeypatch):
 
     result = app_request.predict_model(
         "post-tower",
-        req=app_request.PostTowerPredictRequest(post_embeddings=[1.0, 2.0, 3.0]),
+        req=app_request.request_schemas.PostTowerPredictRequest(post_embeddings=[1.0, 2.0, 3.0]),
     )
 
     assert result["model_uuid"] == "post-model-abc123"

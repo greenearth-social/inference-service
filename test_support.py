@@ -130,6 +130,10 @@ def _load_app_module(
         os.environ["GE_INFERENCE_RANKER_MANIFEST_URI"] = ranker_manifest_uri
     os.environ.pop("GE_INFERENCE_AUTHOR_MAP_URI", None)
 
+    # The app's modules read their settings at import too, so each app needs its own copies.
+    for name in ("serving_config", "request_schemas"):
+        sys.modules.pop(name, None)
+
     spec = importlib.util.spec_from_file_location(module_name, APP_PATH)
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None

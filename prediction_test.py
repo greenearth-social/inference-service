@@ -41,7 +41,7 @@ def test_predict_with_entry_user_tower_uses_padded_history_and_mask(app_request,
     entry.device = app_request.torch.device("cpu")
     entry.max_history_len = 8
 
-    req = app_request.UserTowerPredictRequest(
+    req = app_request.request_schemas.UserTowerPredictRequest(
         history_embeddings=[[9.0, 8.0, 7.0], [6.0, 5.0, 4.0]],
         history_author_dids=["author-1", "author-2"],
     )
@@ -75,7 +75,7 @@ def test_predict_with_entry_user_tower_uses_real_padding_for_author_indices(app_
     entry.device = app_request.torch.device("cpu")
     entry.max_history_len = 8
 
-    req = app_request.UserTowerPredictRequest(
+    req = app_request.request_schemas.UserTowerPredictRequest(
         history_embeddings=[[9.0, 8.0, 7.0], [6.0, 5.0, 4.0]],
         history_author_dids=["author-1", "unknown-author"],
     )
@@ -114,7 +114,7 @@ def test_predict_with_entry_user_tower_defaults_missing_author_dids_to_unknown(a
     entry.device = app_request.torch.device("cpu")
     entry.max_history_len = 8
 
-    req = app_request.UserTowerPredictRequest(
+    req = app_request.request_schemas.UserTowerPredictRequest(
         history_embeddings=[[9.0, 8.0, 7.0], [6.0, 5.0, 4.0]],
     )
     out = app_request._predict_with_entry(entry, req)
@@ -159,7 +159,7 @@ def test_predict_with_entry_post_tower_coerces_unbatched_vectors(app_request, mo
     entry.module = post_model
     entry.device = app_request.torch.device("cpu")
 
-    req = app_request.PostTowerPredictRequest(post_embeddings=[1.0, 2.0, 3.0], target_author_dids="author-1")
+    req = app_request.request_schemas.PostTowerPredictRequest(post_embeddings=[1.0, 2.0, 3.0], target_author_dids="author-1")
     out = app_request._predict_with_entry(entry, req)
 
     assert captured["post_embeddings"] == [[1.0, 2.0, 3.0]]
@@ -181,7 +181,7 @@ def test_predict_with_entry_post_tower_defaults_missing_author_dids_to_unknown(a
     entry.module = post_model
     entry.device = app_request.torch.device("cpu")
 
-    req = app_request.PostTowerPredictRequest(
+    req = app_request.request_schemas.PostTowerPredictRequest(
         post_embeddings=[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]],
     )
     out = app_request._predict_with_entry(entry, req)
@@ -251,7 +251,7 @@ def test_predict_with_entry_ranker_passes_history_candidate_and_time_delta_input
     entry.device = app_request.torch.device("cpu")
     entry.max_history_len = 6
 
-    req = app_request.RankerPredictRequest(
+    req = app_request.request_schemas.RankerPredictRequest(
         history_embeddings=[[9.0, 8.0, 7.0], [6.0, 5.0, 4.0]],
         history_author_dids=["history-author", "unknown-history-author"],
         history_liked_at_times=[_liked_at(2), _liked_at(4)],
@@ -311,7 +311,7 @@ def test_predict_with_entry_ranker_defaults_missing_author_dids_to_unknown(app_r
     entry.device = app_request.torch.device("cpu")
     entry.max_history_len = 3
 
-    req = app_request.RankerPredictRequest(
+    req = app_request.request_schemas.RankerPredictRequest(
         history_embeddings=[[9.0, 8.0, 7.0]],
         history_liked_at_times=[_liked_at(1.5)],
         candidate_post_embeddings=[3.0, 2.0, 1.0],
@@ -361,7 +361,7 @@ def test_predict_with_entry_ranker_scores_empty_history_against_multiple_candida
     entry.device = app_request.torch.device("cpu")
     entry.max_history_len = 3
 
-    req = app_request.RankerPredictRequest(
+    req = app_request.request_schemas.RankerPredictRequest(
         history_embeddings=[[]],
         history_author_dids=[],
         history_liked_at_times=[],
@@ -391,12 +391,12 @@ def test_predict_with_entry_ranker_probabilities_do_not_depend_on_other_candidat
     entry.device = app_request.torch.device("cpu")
     entry.max_history_len = 3
 
-    single_candidate = app_request.RankerPredictRequest(
+    single_candidate = app_request.request_schemas.RankerPredictRequest(
         history_embeddings=[[9.0, 8.0, 7.0]],
         history_liked_at_times=[_liked_at(1)],
         candidate_post_embeddings=[[3.0, 2.0, 1.0]],
     )
-    multiple_candidates = app_request.RankerPredictRequest(
+    multiple_candidates = app_request.request_schemas.RankerPredictRequest(
         history_embeddings=[[9.0, 8.0, 7.0]],
         history_liked_at_times=[_liked_at(1)],
         candidate_post_embeddings=[[7.0, 8.0, 9.0], [4.0, 5.0, 6.0], [3.0, 2.0, 1.0]],
@@ -416,7 +416,7 @@ def test_predict_with_entry_rejects_request_type_mismatch(app_request):
     entry.module = Mock()
     entry.device = app_request.torch.device("cpu")
 
-    req = app_request.PostTowerPredictRequest(post_embeddings=[1.0, 2.0, 3.0], target_author_dids="author-1")
+    req = app_request.request_schemas.PostTowerPredictRequest(post_embeddings=[1.0, 2.0, 3.0], target_author_dids="author-1")
 
     with pytest.raises(app_request.HTTPException) as exc_info:
         app_request._predict_with_entry(entry, req)
@@ -431,7 +431,7 @@ def test_predict_with_entry_rejects_ranker_request_type_mismatch(app_request):
     entry.device = app_request.torch.device("cpu")
     entry.max_history_len = 6
 
-    req = app_request.PostTowerPredictRequest(post_embeddings=[1.0, 2.0, 3.0], target_author_dids="author-1")
+    req = app_request.request_schemas.PostTowerPredictRequest(post_embeddings=[1.0, 2.0, 3.0], target_author_dids="author-1")
 
     with pytest.raises(app_request.HTTPException) as exc_info:
         app_request._predict_with_entry(entry, req)
