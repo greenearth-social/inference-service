@@ -131,7 +131,7 @@ def _load_app_module(
     os.environ.pop("GE_INFERENCE_AUTHOR_MAP_URI", None)
 
     # The app's modules read their settings at import too, so each app needs its own copies.
-    for name in ("serving_config", "request_schemas", "model_registry"):
+    for name in ("serving_config", "request_schemas", "model_registry", "prediction"):
         sys.modules.pop(name, None)
 
     spec = importlib.util.spec_from_file_location(module_name, APP_PATH)
@@ -194,11 +194,7 @@ def _freeze_app_now(app, monkeypatch, now=None) -> datetime:
                 return fixed_now
             return fixed_now.astimezone(tz)
 
-        @classmethod
-        def fromtimestamp(cls, ts, tz=None):
-            return datetime.fromtimestamp(ts, tz=tz)
-
-    monkeypatch.setattr(app, "datetime", FakeDatetime)
+    monkeypatch.setattr(app.prediction, "datetime", FakeDatetime)
     return fixed_now
 
 

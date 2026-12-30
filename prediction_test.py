@@ -33,7 +33,7 @@ def test_predict_with_entry_user_tower_uses_padded_history_and_mask(app_request,
         }
         return app_request.torch.Tensor([[42.0]])
 
-    monkeypatch.setattr(app_request, "get_padded_embedding_history_and_mask_batched", fake_pad)
+    monkeypatch.setattr(app_request.prediction, "get_padded_embedding_history_and_mask_batched", fake_pad)
     _set_author_idx_map(app_request, monkeypatch, {"author-1": 7, "author-2": 8})
 
     entry = app_request.model_registry.LoadedModel(model_type="user-tower")
@@ -45,7 +45,7 @@ def test_predict_with_entry_user_tower_uses_padded_history_and_mask(app_request,
         history_embeddings=[[9.0, 8.0, 7.0], [6.0, 5.0, 4.0]],
         history_author_dids=["author-1", "author-2"],
     )
-    out = app_request._predict_with_entry(entry, req)
+    out = app_request.prediction._predict_with_entry(entry, req)
 
     assert captured["pad_args"]["history_embeddings"] == [[9.0, 8.0, 7.0], [6.0, 5.0, 4.0]]
     assert captured["pad_args"]["max_history_len"] == entry.max_history_len
@@ -79,7 +79,7 @@ def test_predict_with_entry_user_tower_uses_real_padding_for_author_indices(app_
         history_embeddings=[[9.0, 8.0, 7.0], [6.0, 5.0, 4.0]],
         history_author_dids=["author-1", "unknown-author"],
     )
-    out = app_request._predict_with_entry(entry, req)
+    out = app_request.prediction._predict_with_entry(entry, req)
 
     assert captured["history_embeddings"] == [
         [
@@ -94,7 +94,7 @@ def test_predict_with_entry_user_tower_uses_real_padding_for_author_indices(app_
         ]
     ]
     assert captured["history_mask"] == [[True, True, False, False, False, False, False, False]]
-    assert captured["author_indices"] == [[7, app_request.AUTHOR_UNK_IDX, 0, 0, 0, 0, 0, 0]]
+    assert captured["author_indices"] == [[7, app_request.prediction.AUTHOR_UNK_IDX, 0, 0, 0, 0, 0, 0]]
     assert out.tolist() == [[42.0]]
 
 
@@ -117,7 +117,7 @@ def test_predict_with_entry_user_tower_defaults_missing_author_dids_to_unknown(a
     req = app_request.request_schemas.UserTowerPredictRequest(
         history_embeddings=[[9.0, 8.0, 7.0], [6.0, 5.0, 4.0]],
     )
-    out = app_request._predict_with_entry(entry, req)
+    out = app_request.prediction._predict_with_entry(entry, req)
 
     assert captured["history_embeddings"] == [
         [
@@ -133,8 +133,8 @@ def test_predict_with_entry_user_tower_defaults_missing_author_dids_to_unknown(a
     ]
     assert captured["history_mask"] == [[True, True, False, False, False, False, False, False]]
     assert captured["author_indices"] == [[
-        app_request.AUTHOR_UNK_IDX,
-        app_request.AUTHOR_UNK_IDX,
+        app_request.prediction.AUTHOR_UNK_IDX,
+        app_request.prediction.AUTHOR_UNK_IDX,
         0,
         0,
         0,
@@ -160,7 +160,7 @@ def test_predict_with_entry_post_tower_coerces_unbatched_vectors(app_request, mo
     entry.device = app_request.torch.device("cpu")
 
     req = app_request.request_schemas.PostTowerPredictRequest(post_embeddings=[1.0, 2.0, 3.0], target_author_dids="author-1")
-    out = app_request._predict_with_entry(entry, req)
+    out = app_request.prediction._predict_with_entry(entry, req)
 
     assert captured["post_embeddings"] == [[1.0, 2.0, 3.0]]
     assert captured["author_indices"] == [7]
@@ -184,18 +184,18 @@ def test_predict_with_entry_post_tower_defaults_missing_author_dids_to_unknown(a
     req = app_request.request_schemas.PostTowerPredictRequest(
         post_embeddings=[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]],
     )
-    out = app_request._predict_with_entry(entry, req)
+    out = app_request.prediction._predict_with_entry(entry, req)
 
     assert captured["post_embeddings"] == [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]
-    assert captured["author_indices"] == [app_request.AUTHOR_UNK_IDX, app_request.AUTHOR_UNK_IDX]
+    assert captured["author_indices"] == [app_request.prediction.AUTHOR_UNK_IDX, app_request.prediction.AUTHOR_UNK_IDX]
     assert out.tolist() == [[2.0], [3.0]]
 
 
 def test_get_time_deltas_hours_handles_single_and_batched_times(app_request, monkeypatch):
     _freeze_app_now(app_request, monkeypatch)
 
-    assert app_request._get_time_deltas_hours([_liked_at(1), _liked_at(2.5)]) == [1.0, 2.5]
-    assert app_request._get_time_deltas_hours([[], [_liked_at(3)]]) == [[], [3.0]]
+    assert app_request.prediction._get_time_deltas_hours([_liked_at(1), _liked_at(2.5)]) == [1.0, 2.5]
+    assert app_request.prediction._get_time_deltas_hours([[], [_liked_at(3)]]) == [[], [3.0]]
 
 
 def test_predict_with_entry_ranker_passes_history_candidate_and_time_delta_inputs(app_request, monkeypatch):
@@ -243,7 +243,7 @@ def test_predict_with_entry_ranker_passes_history_candidate_and_time_delta_input
             }
             return app_request.torch.Tensor([[0.75, 0.5]])
 
-    monkeypatch.setattr(app_request, "get_padded_embedding_history_and_mask_batched", fake_pad)
+    monkeypatch.setattr(app_request.prediction, "get_padded_embedding_history_and_mask_batched", fake_pad)
     _set_author_idx_map(app_request, monkeypatch, {"history-author": 12, "candidate-author": 13}, name="ranker")
 
     entry = app_request.model_registry.LoadedModel(model_type="ranker")
@@ -260,12 +260,12 @@ def test_predict_with_entry_ranker_passes_history_candidate_and_time_delta_input
         candidate_author_dids=["candidate-author", "unknown-candidate-author"],
         candidate_prior_cumulative_likes=[30, 40],
     )
-    out = app_request._predict_with_entry(entry, req)
+    out = app_request.prediction._predict_with_entry(entry, req)
 
     assert captured["pad_args"]["history_embeddings"] == [[9.0, 8.0, 7.0], [6.0, 5.0, 4.0]]
     assert captured["pad_args"]["max_history_len"] == entry.max_history_len
     assert captured["pad_args"]["embed_dim"] == app_request.GE_INFERENCE_CONTENT_EMBED_DIM
-    assert captured["pad_args"]["author_indices"] == [12, app_request.AUTHOR_UNK_IDX]
+    assert captured["pad_args"]["author_indices"] == [12, app_request.prediction.AUTHOR_UNK_IDX]
     assert captured["pad_args"]["time_deltas_hours"] == [2.0, 4.0]
     assert captured["pad_args"]["prior_cumulative_likes"] == [10, 20]
     assert captured["model_inputs"]["history_embeddings"] == [[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]]
@@ -273,7 +273,7 @@ def test_predict_with_entry_ranker_passes_history_candidate_and_time_delta_input
     assert captured["model_inputs"]["history_time_deltas_hours"] == [[2.0, 0.0]]
     assert captured["model_inputs"]["candidate_post_embeddings"] == [[3.0, 2.0, 1.0], [4.0, 5.0, 6.0]]
     assert captured["model_inputs"]["history_author_indices"] == [[12, 0]]
-    assert captured["model_inputs"]["candidate_author_indices"] == [13, app_request.AUTHOR_UNK_IDX]
+    assert captured["model_inputs"]["candidate_author_indices"] == [13, app_request.prediction.AUTHOR_UNK_IDX]
     assert captured["model_inputs"]["history_prior_cumulative_likes"] == [[10, 0]]
     assert captured["model_inputs"]["candidate_prior_cumulative_likes"] == [30, 40]
     assert out.tolist() == pytest.approx([0.6791786992, 0.6224593312])
@@ -316,14 +316,14 @@ def test_predict_with_entry_ranker_defaults_missing_author_dids_to_unknown(app_r
         history_liked_at_times=[_liked_at(1.5)],
         candidate_post_embeddings=[3.0, 2.0, 1.0],
     )
-    out = app_request._predict_with_entry(entry, req)
+    out = app_request.prediction._predict_with_entry(entry, req)
 
     assert captured["history_embeddings"] == [[[9.0, 8.0, 7.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]]
     assert captured["history_mask"] == [[True, False, False]]
     assert captured["history_time_deltas_hours"] == [[1.5, 0.0, 0.0]]
     assert captured["candidate_post_embeddings"] == [[3.0, 2.0, 1.0]]
-    assert captured["history_author_indices"] == [[app_request.AUTHOR_UNK_IDX, 0, 0]]
-    assert captured["candidate_author_indices"] == [app_request.AUTHOR_UNK_IDX]
+    assert captured["history_author_indices"] == [[app_request.prediction.AUTHOR_UNK_IDX, 0, 0]]
+    assert captured["candidate_author_indices"] == [app_request.prediction.AUTHOR_UNK_IDX]
     assert captured["history_prior_cumulative_likes"] == [[0, 0, 0]]
     assert captured["candidate_prior_cumulative_likes"] == [0]
     assert out.tolist() == pytest.approx([0.5621765009])
@@ -367,14 +367,14 @@ def test_predict_with_entry_ranker_scores_empty_history_against_multiple_candida
         history_liked_at_times=[],
         candidate_post_embeddings=[[3.0, 2.0, 1.0], [4.0, 5.0, 6.0]],
     )
-    out = app_request._predict_with_entry(entry, req)
+    out = app_request.prediction._predict_with_entry(entry, req)
 
     assert captured["history_embeddings"] == [[[0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]]
     assert captured["history_mask"] == [[False, False, False]]
     assert captured["history_time_deltas_hours"] == [[0.0, 0.0, 0.0]]
     assert captured["candidate_post_embeddings"] == [[3.0, 2.0, 1.0], [4.0, 5.0, 6.0]]
     assert captured["history_author_indices"] == [[app_request.model_registry.AUTHOR_PAD_IDX, app_request.model_registry.AUTHOR_PAD_IDX, app_request.model_registry.AUTHOR_PAD_IDX]]
-    assert captured["candidate_author_indices"] == [app_request.AUTHOR_UNK_IDX, app_request.AUTHOR_UNK_IDX]
+    assert captured["candidate_author_indices"] == [app_request.prediction.AUTHOR_UNK_IDX, app_request.prediction.AUTHOR_UNK_IDX]
     assert captured["history_prior_cumulative_likes"] == [[0, 0, 0]]
     assert captured["candidate_prior_cumulative_likes"] == [0, 0]
     assert out.tolist() == pytest.approx([0.5621765009, 0.6791786992])
@@ -402,8 +402,8 @@ def test_predict_with_entry_ranker_probabilities_do_not_depend_on_other_candidat
         candidate_post_embeddings=[[7.0, 8.0, 9.0], [4.0, 5.0, 6.0], [3.0, 2.0, 1.0]],
     )
 
-    single_scores = app_request._predict_with_entry(entry, single_candidate).tolist()
-    multiple_scores = app_request._predict_with_entry(entry, multiple_candidates).tolist()
+    single_scores = app_request.prediction._predict_with_entry(entry, single_candidate).tolist()
+    multiple_scores = app_request.prediction._predict_with_entry(entry, multiple_candidates).tolist()
 
     # BCE logits have absolute probabilities; adding candidates must not rescale them.
     assert single_scores == pytest.approx([0.8807970780])
@@ -419,7 +419,7 @@ def test_predict_with_entry_rejects_request_type_mismatch(app_request):
     req = app_request.request_schemas.PostTowerPredictRequest(post_embeddings=[1.0, 2.0, 3.0], target_author_dids="author-1")
 
     with pytest.raises(app_request.HTTPException) as exc_info:
-        app_request._predict_with_entry(entry, req)
+        app_request.prediction._predict_with_entry(entry, req)
 
     assert exc_info.value.status_code == 422
     assert "expects a user-tower request body" in str(exc_info.value.detail)
@@ -434,7 +434,7 @@ def test_predict_with_entry_rejects_ranker_request_type_mismatch(app_request):
     req = app_request.request_schemas.PostTowerPredictRequest(post_embeddings=[1.0, 2.0, 3.0], target_author_dids="author-1")
 
     with pytest.raises(app_request.HTTPException) as exc_info:
-        app_request._predict_with_entry(entry, req)
+        app_request.prediction._predict_with_entry(entry, req)
 
     assert exc_info.value.status_code == 422
     assert "expects a ranker request body" in str(exc_info.value.detail)

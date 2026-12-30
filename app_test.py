@@ -49,7 +49,7 @@ def test_user_only_prediction_retains_loaded_manifest_pair_across_revisions(tmp_
         assert set(app.model_registry._models) == {"user-tower"}
         # The registry snapshot must survive a new manifest at the same URI. No
         # post tower loading or readiness lookup is needed to identify the pair.
-        monkeypatch.setattr(app, "_predict_with_entry", lambda entry, req: [[1.0, 2.0]])
+        monkeypatch.setattr(app.prediction, "_predict_with_entry", lambda entry, req: [[1.0, 2.0]])
         revisions.append((app, post_uuid))
 
     for app, post_uuid in revisions:
@@ -74,7 +74,7 @@ def test_user_prediction_ignores_optional_manifest_output_dimension(tmp_path, mo
     monkeypatch.setenv("GE_INFERENCE_TWO_TOWER_MANIFEST_URI", _write_manifest(tmp_path, manifest))
     app.model_registry._init_registry()
     assert app.model_registry._models_init_error is None
-    monkeypatch.setattr(app, "_predict_with_entry", lambda entry, req: [[1.0]])
+    monkeypatch.setattr(app.prediction, "_predict_with_entry", lambda entry, req: [[1.0]])
 
     result = app.predict_model(
         "user-tower", req=app.request_schemas.UserTowerPredictRequest(history_embeddings=[[1.0, 2.0, 3.0]])
