@@ -42,7 +42,8 @@ RUN pip install --no-cache-dir \
     --index-url "https://download.pytorch.org/whl/cpu" \
     "torch==${TORCH_VERSION}+cpu"
 
-COPY app.py history_features.py ./
+# Every root module; .dockerignore and .gcloudignore keep the tests out.
+COPY *.py ./
 
 EXPOSE 8080
 USER appuser

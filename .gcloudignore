@@ -28,6 +28,7 @@ ENV/
 tests/
 test_*.py
 *_test.py
+conftest.py
 
 # Development
 .pytest_cache/
