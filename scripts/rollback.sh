@@ -358,8 +358,9 @@ shift_traffic() {
 }
 
 # Confirms the rollback took effect from outside Cloud Run's own bookkeeping, by
-# asking the running service which git sha it is. /health is unauthenticated;
-# model loading happens lazily, so a fresh instance may take a moment to answer.
+# asking the running service which git sha it is. /health is unauthenticated.
+# Models load before the service accepts requests, so a fresh instance may take a
+# moment to answer. /health also answers when loading failed; /ready reports that.
 verify_health() {
     local target_sha="$1"
 
