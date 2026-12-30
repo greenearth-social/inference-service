@@ -36,7 +36,7 @@ def test_predict_with_entry_user_tower_uses_padded_history_and_mask(app_request,
     monkeypatch.setattr(app_request, "get_padded_embedding_history_and_mask_batched", fake_pad)
     _set_author_idx_map(app_request, monkeypatch, {"author-1": 7, "author-2": 8})
 
-    entry = app_request.LoadedModel(model_type="user-tower")
+    entry = app_request.model_registry.LoadedModel(model_type="user-tower")
     entry.module = user_model
     entry.device = app_request.torch.device("cpu")
     entry.max_history_len = 8
@@ -70,7 +70,7 @@ def test_predict_with_entry_user_tower_uses_real_padding_for_author_indices(app_
 
     _set_author_idx_map(app_request, monkeypatch, {"author-1": 7})
 
-    entry = app_request.LoadedModel(model_type="user-tower")
+    entry = app_request.model_registry.LoadedModel(model_type="user-tower")
     entry.module = user_model
     entry.device = app_request.torch.device("cpu")
     entry.max_history_len = 8
@@ -107,9 +107,9 @@ def test_predict_with_entry_user_tower_defaults_missing_author_dids_to_unknown(a
         captured["author_indices"] = author_indices.value
         return app_request.torch.Tensor([[42.0]])
 
-    monkeypatch.setattr(app_request, "_author_idx_maps", {})
+    monkeypatch.setattr(app_request.model_registry, "_author_idx_maps", {})
 
-    entry = app_request.LoadedModel(model_type="user-tower")
+    entry = app_request.model_registry.LoadedModel(model_type="user-tower")
     entry.module = user_model
     entry.device = app_request.torch.device("cpu")
     entry.max_history_len = 8
@@ -155,7 +155,7 @@ def test_predict_with_entry_post_tower_coerces_unbatched_vectors(app_request, mo
 
     _set_author_idx_map(app_request, monkeypatch, {"author-1": 7})
 
-    entry = app_request.LoadedModel(model_type="post-tower")
+    entry = app_request.model_registry.LoadedModel(model_type="post-tower")
     entry.module = post_model
     entry.device = app_request.torch.device("cpu")
 
@@ -175,9 +175,9 @@ def test_predict_with_entry_post_tower_defaults_missing_author_dids_to_unknown(a
         captured["author_indices"] = author_indices.value
         return app_request.torch.Tensor([[2.0], [3.0]])
 
-    monkeypatch.setattr(app_request, "_author_idx_maps", {})
+    monkeypatch.setattr(app_request.model_registry, "_author_idx_maps", {})
 
-    entry = app_request.LoadedModel(model_type="post-tower")
+    entry = app_request.model_registry.LoadedModel(model_type="post-tower")
     entry.module = post_model
     entry.device = app_request.torch.device("cpu")
 
@@ -246,7 +246,7 @@ def test_predict_with_entry_ranker_passes_history_candidate_and_time_delta_input
     monkeypatch.setattr(app_request, "get_padded_embedding_history_and_mask_batched", fake_pad)
     _set_author_idx_map(app_request, monkeypatch, {"history-author": 12, "candidate-author": 13}, name="ranker")
 
-    entry = app_request.LoadedModel(model_type="ranker")
+    entry = app_request.model_registry.LoadedModel(model_type="ranker")
     entry.module = RankerModel()
     entry.device = app_request.torch.device("cpu")
     entry.max_history_len = 6
@@ -282,7 +282,7 @@ def test_predict_with_entry_ranker_passes_history_candidate_and_time_delta_input
 def test_predict_with_entry_ranker_defaults_missing_author_dids_to_unknown(app_request, monkeypatch):
     captured = {}
     _freeze_app_now(app_request, monkeypatch)
-    monkeypatch.setattr(app_request, "_author_idx_maps", {})
+    monkeypatch.setattr(app_request.model_registry, "_author_idx_maps", {})
 
     class RankerModel:
         def score_candidate_matrix(
@@ -306,7 +306,7 @@ def test_predict_with_entry_ranker_defaults_missing_author_dids_to_unknown(app_r
             captured["candidate_prior_cumulative_likes"] = candidate_prior_cumulative_likes.value
             return app_request.torch.Tensor([[0.25]])
 
-    entry = app_request.LoadedModel(model_type="ranker")
+    entry = app_request.model_registry.LoadedModel(model_type="ranker")
     entry.module = RankerModel()
     entry.device = app_request.torch.device("cpu")
     entry.max_history_len = 3
@@ -332,7 +332,7 @@ def test_predict_with_entry_ranker_defaults_missing_author_dids_to_unknown(app_r
 def test_predict_with_entry_ranker_scores_empty_history_against_multiple_candidates(app_request, monkeypatch):
     captured = {}
     _freeze_app_now(app_request, monkeypatch)
-    monkeypatch.setattr(app_request, "_author_idx_maps", {})
+    monkeypatch.setattr(app_request.model_registry, "_author_idx_maps", {})
 
     class RankerModel:
         def score_candidate_matrix(
@@ -356,7 +356,7 @@ def test_predict_with_entry_ranker_scores_empty_history_against_multiple_candida
             captured["candidate_prior_cumulative_likes"] = candidate_prior_cumulative_likes.value
             return app_request.torch.Tensor([[0.25, 0.75]])
 
-    entry = app_request.LoadedModel(model_type="ranker")
+    entry = app_request.model_registry.LoadedModel(model_type="ranker")
     entry.module = RankerModel()
     entry.device = app_request.torch.device("cpu")
     entry.max_history_len = 3
@@ -373,7 +373,7 @@ def test_predict_with_entry_ranker_scores_empty_history_against_multiple_candida
     assert captured["history_mask"] == [[False, False, False]]
     assert captured["history_time_deltas_hours"] == [[0.0, 0.0, 0.0]]
     assert captured["candidate_post_embeddings"] == [[3.0, 2.0, 1.0], [4.0, 5.0, 6.0]]
-    assert captured["history_author_indices"] == [[app_request.AUTHOR_PAD_IDX, app_request.AUTHOR_PAD_IDX, app_request.AUTHOR_PAD_IDX]]
+    assert captured["history_author_indices"] == [[app_request.model_registry.AUTHOR_PAD_IDX, app_request.model_registry.AUTHOR_PAD_IDX, app_request.model_registry.AUTHOR_PAD_IDX]]
     assert captured["candidate_author_indices"] == [app_request.AUTHOR_UNK_IDX, app_request.AUTHOR_UNK_IDX]
     assert captured["history_prior_cumulative_likes"] == [[0, 0, 0]]
     assert captured["candidate_prior_cumulative_likes"] == [0, 0]
@@ -381,8 +381,8 @@ def test_predict_with_entry_ranker_scores_empty_history_against_multiple_candida
 
 
 def test_predict_with_entry_ranker_probabilities_do_not_depend_on_other_candidate_logits(app_request, monkeypatch):
-    monkeypatch.setattr(app_request, "_author_idx_maps", {})
-    entry = app_request.LoadedModel(model_type="ranker")
+    monkeypatch.setattr(app_request.model_registry, "_author_idx_maps", {})
+    entry = app_request.model_registry.LoadedModel(model_type="ranker")
     entry.module = Mock()
     entry.module.score_candidate_matrix.side_effect = [
         app_request.torch.Tensor([[2.0]]),
@@ -412,7 +412,7 @@ def test_predict_with_entry_ranker_probabilities_do_not_depend_on_other_candidat
 
 
 def test_predict_with_entry_rejects_request_type_mismatch(app_request):
-    entry = app_request.LoadedModel(model_type="user-tower")
+    entry = app_request.model_registry.LoadedModel(model_type="user-tower")
     entry.module = Mock()
     entry.device = app_request.torch.device("cpu")
 
@@ -426,7 +426,7 @@ def test_predict_with_entry_rejects_request_type_mismatch(app_request):
 
 
 def test_predict_with_entry_rejects_ranker_request_type_mismatch(app_request):
-    entry = app_request.LoadedModel(model_type="ranker")
+    entry = app_request.model_registry.LoadedModel(model_type="ranker")
     entry.module = Mock()
     entry.device = app_request.torch.device("cpu")
     entry.max_history_len = 6

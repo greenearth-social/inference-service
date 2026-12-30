@@ -13,11 +13,11 @@ from test_support import (
 def test_records_missing_author_idx_map_uri_as_init_error():
     app = _load_app_module("inference_service_app_missing_author_map_tests", author_idx_map_uri=None)
 
-    app._ensure_author_idx_maps_loaded()
+    app.model_registry._ensure_author_idx_maps_loaded()
 
-    assert app._author_idx_maps_init_error is not None
-    assert "GE_INFERENCE_TWO_TOWER_AUTHOR_MAP_URI" in app._author_idx_maps_init_error
-    assert app._author_idx_maps_initialized is False
+    assert app.model_registry._author_idx_maps_init_error is not None
+    assert "GE_INFERENCE_TWO_TOWER_AUTHOR_MAP_URI" in app.model_registry._author_idx_maps_init_error
+    assert app.model_registry._author_idx_maps_initialized is False
 
 
 def test_author_idx_map_loads_from_configured_uri(tmp_path, monkeypatch):
@@ -35,14 +35,14 @@ def test_author_idx_map_loads_from_configured_uri(tmp_path, monkeypatch):
         author_idx_map_uri=str(parquet_path),
     )
 
-    app_author_map._ensure_author_idx_maps_loaded()
+    app_author_map.model_registry._ensure_author_idx_maps_loaded()
 
-    author_idx_map = app_author_map._author_idx_maps["two-tower"]
+    author_idx_map = app_author_map.model_registry._author_idx_maps["two-tower"]
     assert author_idx_map.idx_by_did == {"did:plc:one": 2, "did:plc:two": 3}
     assert author_idx_map.resolved_path == str(parquet_path)
     assert author_idx_map.load_error is None
-    assert app_author_map._author_idx_maps_init_error is None
-    assert app_author_map._author_idx_maps_initialized is True
+    assert app_author_map.model_registry._author_idx_maps_init_error is None
+    assert app_author_map.model_registry._author_idx_maps_initialized is True
 
 
 def test_author_idx_map_rejects_duplicate_author_did(tmp_path, monkeypatch):
@@ -60,13 +60,13 @@ def test_author_idx_map_rejects_duplicate_author_did(tmp_path, monkeypatch):
         author_idx_map_uri=str(parquet_path),
     )
 
-    app_author_map._ensure_author_idx_maps_loaded()
+    app_author_map.model_registry._ensure_author_idx_maps_loaded()
 
-    author_idx_map = app_author_map._author_idx_maps["two-tower"]
+    author_idx_map = app_author_map.model_registry._author_idx_maps["two-tower"]
     assert author_idx_map.idx_by_did is None
     assert "duplicate author_did" in author_idx_map.load_error
-    assert app_author_map._author_idx_maps_init_error is None
-    assert app_author_map._author_idx_maps_initialized is False
+    assert app_author_map.model_registry._author_idx_maps_init_error is None
+    assert app_author_map.model_registry._author_idx_maps_initialized is False
 
 
 def test_ranker_author_idx_map_loads_from_configured_uri(tmp_path, monkeypatch):
@@ -86,41 +86,41 @@ def test_ranker_author_idx_map_loads_from_configured_uri(tmp_path, monkeypatch):
         model_types="ranker",
     )
 
-    app_author_map._ensure_author_idx_maps_loaded()
+    app_author_map.model_registry._ensure_author_idx_maps_loaded()
 
-    assert "two-tower" not in app_author_map._author_idx_maps
-    author_idx_map = app_author_map._author_idx_maps["ranker"]
+    assert "two-tower" not in app_author_map.model_registry._author_idx_maps
+    author_idx_map = app_author_map.model_registry._author_idx_maps["ranker"]
     assert author_idx_map.idx_by_did == {"did:plc:ranker-one": 12, "did:plc:ranker-two": 13}
     assert author_idx_map.resolved_path == str(parquet_path)
     assert author_idx_map.load_error is None
-    assert app_author_map._author_idx_maps_init_error is None
-    assert app_author_map._author_idx_maps_initialized is True
+    assert app_author_map.model_registry._author_idx_maps_init_error is None
+    assert app_author_map.model_registry._author_idx_maps_initialized is True
 
 
 def test_get_entry_or_404_returns_404_for_unknown_model(app_request, monkeypatch):
-    monkeypatch.setattr(app_request, "_models_initialized", True)
-    monkeypatch.setattr(app_request, "_models_init_error", None)
-    monkeypatch.setattr(app_request, "_models", {})
+    monkeypatch.setattr(app_request.model_registry, "_models_initialized", True)
+    monkeypatch.setattr(app_request.model_registry, "_models_init_error", None)
+    monkeypatch.setattr(app_request.model_registry, "_models", {})
 
     with pytest.raises(app_request.HTTPException, match="Unknown model"):
-        app_request._get_entry_or_404("nope")
+        app_request.model_registry._get_entry_or_404("nope")
 
 
 def test_get_entry_or_404_returns_500_when_registry_init_failed(app_request, monkeypatch):
-    monkeypatch.setattr(app_request, "_models_initialized", True)
-    monkeypatch.setattr(app_request, "_models_init_error", "boom")
-    monkeypatch.setattr(app_request, "_models", {})
+    monkeypatch.setattr(app_request.model_registry, "_models_initialized", True)
+    monkeypatch.setattr(app_request.model_registry, "_models_init_error", "boom")
+    monkeypatch.setattr(app_request.model_registry, "_models", {})
 
     with pytest.raises(app_request.HTTPException, match="Model registry init failed"):
-        app_request._get_entry_or_404("user-tower")
+        app_request.model_registry._get_entry_or_404("user-tower")
 
 
 def test_require_ready_raises_503_when_model_not_loaded(app_request, monkeypatch):
-    entry = app_request.LoadedModel(model_type="user-tower")
-    monkeypatch.setattr(app_request, "ensure_models_loaded", lambda: None)
+    entry = app_request.model_registry.LoadedModel(model_type="user-tower")
+    monkeypatch.setattr(app_request.model_registry, "ensure_models_loaded", lambda: None)
 
     with pytest.raises(app_request.HTTPException) as exc_info:
-        app_request._require_ready(entry)
+        app_request.model_registry._require_ready(entry)
 
     assert exc_info.value.status_code == 503
     assert exc_info.value.detail["model_type"] == "user-tower"
@@ -134,11 +134,11 @@ def test_init_registry_fails_without_manifest_uri(tmp_path):
     os.environ.pop("GE_INFERENCE_TWO_TOWER_MANIFEST_URI", None)
     os.environ["GE_INFERENCE_MODELS"] = "post-tower"
 
-    app._models_initialized = False
-    app._init_registry()
+    app.model_registry._models_initialized = False
+    app.model_registry._init_registry()
 
-    assert app._models_init_error is not None
-    assert "GE_INFERENCE_TWO_TOWER_MANIFEST_URI" in app._models_init_error
+    assert app.model_registry._models_init_error is not None
+    assert "GE_INFERENCE_TWO_TOWER_MANIFEST_URI" in app.model_registry._models_init_error
 
 
 def test_init_registry_sets_model_uuid_from_manifest(tmp_path):
@@ -146,13 +146,13 @@ def test_init_registry_sets_model_uuid_from_manifest(tmp_path):
     os.environ["GE_INFERENCE_TWO_TOWER_MANIFEST_URI"] = _write_manifest(tmp_path)
     os.environ["GE_INFERENCE_MODELS"] = "post-tower,user-tower"
 
-    app._models_initialized = False
-    app._init_registry()
+    app.model_registry._models_initialized = False
+    app.model_registry._init_registry()
 
-    assert app._models_init_error is None
-    assert app._models["post-tower"].model_uuid == "post-model-abc123"
-    assert app._models["user-tower"].model_uuid == "user-model-def456"
-    assert app._models["user-tower"].paired_post_model_uuid == "post-model-abc123"
+    assert app.model_registry._models_init_error is None
+    assert app.model_registry._models["post-tower"].model_uuid == "post-model-abc123"
+    assert app.model_registry._models["user-tower"].model_uuid == "user-model-def456"
+    assert app.model_registry._models["user-tower"].paired_post_model_uuid == "post-model-abc123"
 
 
 def test_init_registry_sets_configured_model_uri_from_manifest(tmp_path):
@@ -160,11 +160,11 @@ def test_init_registry_sets_configured_model_uri_from_manifest(tmp_path):
     os.environ["GE_INFERENCE_TWO_TOWER_MANIFEST_URI"] = _write_manifest(tmp_path)
     os.environ["GE_INFERENCE_MODELS"] = "post-tower"
 
-    app._models_initialized = False
-    app._init_registry()
+    app.model_registry._models_initialized = False
+    app.model_registry._init_registry()
 
-    assert app._models_init_error is None
-    assert app._models["post-tower"].configured_model_uri == "gs://fake-bucket/post_tower.pt"
+    assert app.model_registry._models_init_error is None
+    assert app.model_registry._models["post-tower"].configured_model_uri == "gs://fake-bucket/post_tower.pt"
 
 
 def test_init_registry_does_not_require_ranker_manifest_without_ranker(tmp_path):
@@ -173,11 +173,11 @@ def test_init_registry_does_not_require_ranker_manifest_without_ranker(tmp_path)
     os.environ.pop("GE_INFERENCE_RANKER_MANIFEST_URI", None)
     os.environ["GE_INFERENCE_MODELS"] = "post-tower,user-tower"
 
-    app._models_initialized = False
-    app._init_registry()
+    app.model_registry._models_initialized = False
+    app.model_registry._init_registry()
 
-    assert app._models_init_error is None
-    assert set(app._models) == {"post-tower", "user-tower"}
+    assert app.model_registry._models_init_error is None
+    assert set(app.model_registry._models) == {"post-tower", "user-tower"}
 
 
 def test_init_registry_requires_ranker_manifest_when_ranker_configured(tmp_path):
@@ -186,11 +186,11 @@ def test_init_registry_requires_ranker_manifest_when_ranker_configured(tmp_path)
     os.environ.pop("GE_INFERENCE_RANKER_MANIFEST_URI", None)
     os.environ["GE_INFERENCE_MODELS"] = "ranker"
 
-    app._models_initialized = False
-    app._init_registry()
+    app.model_registry._models_initialized = False
+    app.model_registry._init_registry()
 
-    assert app._models_init_error is not None
-    assert "GE_INFERENCE_RANKER_MANIFEST_URI" in app._models_init_error
+    assert app.model_registry._models_init_error is not None
+    assert "GE_INFERENCE_RANKER_MANIFEST_URI" in app.model_registry._models_init_error
 
 
 def test_init_registry_sets_ranker_metadata_from_manifest(tmp_path):
@@ -199,12 +199,12 @@ def test_init_registry_sets_ranker_metadata_from_manifest(tmp_path):
     os.environ["GE_INFERENCE_RANKER_MANIFEST_URI"] = _write_ranker_manifest(tmp_path)
     os.environ["GE_INFERENCE_MODELS"] = "ranker"
 
-    app._models_initialized = False
-    app._init_registry()
+    app.model_registry._models_initialized = False
+    app.model_registry._init_registry()
 
-    assert app._models_init_error is None
-    assert app._models["ranker"].model_uuid == "ranker-model-ghi789"
-    assert app._models["ranker"].configured_model_uri == "gs://fake-bucket/ranker.pt"
+    assert app.model_registry._models_init_error is None
+    assert app.model_registry._models["ranker"].model_uuid == "ranker-model-ghi789"
+    assert app.model_registry._models["ranker"].configured_model_uri == "gs://fake-bucket/ranker.pt"
 
 
 def test_load_entry_accepts_ranker_with_matrix_scorer(monkeypatch):
@@ -222,15 +222,15 @@ def test_load_entry_accepts_ranker_with_matrix_scorer(monkeypatch):
             return app.torch.Tensor([[0.5]])
 
     ranker = MatrixRanker()
-    monkeypatch.setattr(app, "_resolve_model_file", lambda _entry: ("ranker.pt", "ranker-id"))
+    monkeypatch.setattr(app.model_registry, "_resolve_model_file", lambda _entry: ("ranker.pt", "ranker-id"))
     monkeypatch.setattr(app.torch.jit, "load", lambda *args, **kwargs: ranker)
 
-    entry = app.LoadedModel(model_type="ranker")
-    app._load_entry(entry)
+    entry = app.model_registry.LoadedModel(model_type="ranker")
+    app.model_registry._load_entry(entry)
 
     assert entry.module is ranker
     assert ranker.eval_called is True
-    assert entry.max_history_len == app._get_max_history_len("ranker")
+    assert entry.max_history_len == app.model_registry._get_max_history_len("ranker")
 
 
 def test_warmup_entry_ranker_uses_matrix_scorer(monkeypatch):
@@ -246,20 +246,20 @@ def test_warmup_entry_ranker_uses_matrix_scorer(monkeypatch):
         def __call__(self, *args):
             raise AssertionError("ranker warmup should use score_candidate_matrix")
 
-    entry = app.LoadedModel(model_type="ranker")
+    entry = app.model_registry.LoadedModel(model_type="ranker")
     entry.module = MatrixRanker()
     entry.device = app.torch.device("cuda")
     entry.max_history_len = 6
 
-    app._warmup_entry(entry)
+    app.model_registry._warmup_entry(entry)
 
     assert captured["matrix_args"] == [
         (1, 6, app.GE_INFERENCE_CONTENT_EMBED_DIM),
         (1, 6),
         (1, 6),
         (1, app.GE_INFERENCE_CONTENT_EMBED_DIM),
-        [[app.AUTHOR_PAD_IDX] * 6],
-        [app.AUTHOR_UNK_IDX],
+        [[app.model_registry.AUTHOR_PAD_IDX] * 6],
+        [app.model_registry.AUTHOR_UNK_IDX],
         (1, 6),
         (1,),
     ]
@@ -275,12 +275,12 @@ def test_load_entry_rejects_ranker_without_matrix_scorer(monkeypatch):
         def __call__(self, *args):
             return app.torch.Tensor([0.5])
 
-    monkeypatch.setattr(app, "_resolve_model_file", lambda _entry: ("ranker.pt", "ranker-id"))
+    monkeypatch.setattr(app.model_registry, "_resolve_model_file", lambda _entry: ("ranker.pt", "ranker-id"))
     monkeypatch.setattr(app.torch.jit, "load", lambda *args, **kwargs: ForwardOnlyRanker())
 
-    entry = app.LoadedModel(model_type="ranker")
+    entry = app.model_registry.LoadedModel(model_type="ranker")
     with pytest.raises(RuntimeError, match="score_candidate_matrix"):
-        app._load_entry(entry)
+        app.model_registry._load_entry(entry)
 
 
 def test_load_entry_rejects_ranker_with_non_callable_matrix_scorer(monkeypatch):
@@ -292,12 +292,12 @@ def test_load_entry_rejects_ranker_with_non_callable_matrix_scorer(monkeypatch):
         def eval(self):
             return self
 
-    monkeypatch.setattr(app, "_resolve_model_file", lambda _entry: ("ranker.pt", "ranker-id"))
+    monkeypatch.setattr(app.model_registry, "_resolve_model_file", lambda _entry: ("ranker.pt", "ranker-id"))
     monkeypatch.setattr(app.torch.jit, "load", lambda *args, **kwargs: BrokenMatrixRanker())
 
-    entry = app.LoadedModel(model_type="ranker")
+    entry = app.model_registry.LoadedModel(model_type="ranker")
     with pytest.raises(RuntimeError, match="score_candidate_matrix"):
-        app._load_entry(entry)
+        app.model_registry._load_entry(entry)
 
 
 def test_init_registry_fails_on_missing_manifest_keys(tmp_path):
@@ -310,7 +310,7 @@ def test_init_registry_fails_on_missing_manifest_keys(tmp_path):
     os.environ["GE_INFERENCE_TWO_TOWER_MANIFEST_URI"] = str(path)
     os.environ["GE_INFERENCE_MODELS"] = "post-tower"
 
-    app._models_initialized = False
-    app._init_registry()
+    app.model_registry._models_initialized = False
+    app.model_registry._init_registry()
 
-    assert app._models_init_error is not None
+    assert app.model_registry._models_init_error is not None
